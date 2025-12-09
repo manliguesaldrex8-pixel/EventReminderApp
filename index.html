@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Reminder App</title>
+<style>
+:root {
+    --bg: #f7f2fa;
+    --card: #ffffff;
+    --text: #2c2c2c;
+    --muted: #6b6b6b;
+    --primary: #ff8fb1;
+    --primary-dark: #e26f95;
+    --accent: #b9e4cf;
+    --accent2: #d9caff;
+    --accent3: #ffdf9e;
+    --dark-bg: #3b2f2f;
+    --dark-card: #4a3c3b;
+    --dark-text: #f8e7d2;
+    --radius: 18px;
+    --shadow: 0 8px 20px rgba(0,0,0,0.12);
+    --transition: 0.3s ease;
+}
+
+.dark {
+    --bg: var(--dark-bg);
+    --card: var(--dark-card);
+    --text: var(--dark-text);
+    --muted: #e6c8a3;
+    --primary: #c49a6c;
+    --primary-dark: #ab8358;
+    --accent: #9d7750;
+    --accent2: #bca18b;
+    --accent3: #c8a574;
+}
+
+body {
+    margin:0;
+    background:var(--bg);
+    font-family:"Inter",Arial,sans-serif;
+    padding:20px;
+    display:flex;
+    justify-content:center;
+}
+
+.app {
+    width:95%;
+    max-width:650px;
+    background:var(--card);
+    padding:25px;
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    transition:var(--transition);
+}
+
+h1 {
+    text-align:center;
+    color:var(--text);
+}
+
+input, button, select {
+    width:100%;
+    padding:14px;
+    border-radius:var(--radius);
+    border:1px solid #d0c7d7;
+    outline:none;
+    font-size:1rem;
+    margin-top:8px;
+    color:var(--text);
+    background:var(--card);
+}
+
+button {
+    background:var(--primary);
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+    border:none;
+    margin-top:14px;
+    transition:var(--transition);
+}
+
+button:hover { background:var(--primary-dark); }
+
+.category-scroll {
+    display:flex;
+    overflow-x:auto;
+    gap:10px;
+    padding:10px 2px;
+    margin-top:12px;
+}
+
+.category-item {
+    flex:0 0 auto;
+    background:var(--accent2);
+    padding:10px 18px;
+    border-radius:40px;
+    font-size:1.1rem;
+    cursor:pointer;
+    transition:var(--transition);
+    color:var(--text);
+    border:2px solid transparent;
+}
+
+.category-item:hover { background:var(--accent3); }
+.category-item.active { background:var(--primary); color:white; }
+
+.event-list { margin-top:18px; }
+.event-item {
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:18px;
+    margin-bottom:15px;
+    box-shadow:var(--shadow);
+    border-left:8px solid var(--accent);
+}
+.event-row { display:flex; align-items:center; gap:14px; }
+.event-icon { font-size:1.8rem; }
+.event-title { font-size:1.05rem; font-weight:bold; color:var(--text); }
+.event-meta { font-size:0.9rem; color:var(--muted); }
+.remove-btn {
+    margin-top:10px;
+    background:#ff7f7f;
+    color:white;
+    padding:7px 12px;
+    border-radius:8px;
+    border:none;
+    cursor:pointer;
+}
+
+.switch-container { text-align:right; margin-bottom:10px; }
+.switch { cursor:pointer; background:var(--accent3); padding:8px 14px; border-radius:20px; display:inline-block; font-size:0.9rem; }
+
+#searchInput {
+    margin-top:12px;
+    padding:10px 14px;
+    border-radius:var(--radius);
+    border:1px solid #d0c7d7;
+    font-size:1rem;
+    width:100%;
+    color:var(--text);
+    background:var(--card);
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+    <div class="switch-container">
+        <span class="switch" id="themeToggle">🌙 Dark Mode</span>
+    </div>
+
+    <h1>🌸 Event Reminder App</h1>
+
+    <div class="section-title">Event Title</div>
+    <input id="eventTitle" placeholder="Enter event title...">
+
+    <div class="section-title">Select Date</div>
+    <input id="eventDate" type="date">
+
+    <div class="section-title">Category</div>
+    <div class="category-scroll" id="categoryScroll">
+        <div class="category-item" data-cat="birthday">🎂 Birthday</div>
+        <div class="category-item" data-cat="school">📚 School</div>
+        <div class="category-item" data-cat="exam">✏️ Exam</div>
+        <div class="category-item" data-cat="meeting">📅 Meeting</div>
+        <div class="category-item" data-cat="work">💼 Work</div>
+        <div class="category-item" data-cat="anniversary">❤️ Anniversary</div>
+        <div class="category-item" data-cat="holiday">🎉 Holiday</div>
+        <div class="category-item" data-cat="travel">✈️ Travel</div>
+        <div class="category-item" data-cat="reminder">🔔 Reminder</div>
+    </div>
+
+    <button id="addBtn">Add Reminder</button>
+
+    <input type="text" id="searchInput" placeholder="Search by title or month">
+
+    <div class="section-title">Your Events</div>
+    <div id="eventList" class="event-list"></div>
+</div>
+
+<audio id="addSound"><source src="add.mp3" type="audio/mpeg"></audio>
+<audio id="notifySound"><source src="notify.mp3" type="audio/mpeg"></audio>
+
+<script>
+let reminders = JSON.parse(localStorage.getItem("reminders") || "[]");
+let selectedCategory = "";
+let notifiedEvents = new Set();
+
+const eventTitle = document.getElementById("eventTitle");
+const eventDate = document.getElementById("eventDate");
+const eventList = document.getElementById("eventList");
+const addBtn = document.getElementById("addBtn");
+const categoryScroll = document.getElementById("categoryScroll");
+const searchInput = document.getElementById("searchInput");
+const addSound = document.getElementById("addSound");
+const notifySound = document.getElementById("notifySound");
+
+// Category selection
+categoryScroll.addEventListener("click", e => {
+    if(e.target.classList.contains("category-item")){
+        document.querySelectorAll(".category-item").forEach(i => i.classList.remove("active"));
+        e.target.classList.add("active");
+        selectedCategory = e.target.dataset.cat;
+    }
+});
+
+// Save reminders
+function save() { localStorage.setItem("reminders", JSON.stringify(reminders)); }
+
+// Render reminders with search
+function render(){
+    let searchTerm = searchInput.value.trim().toLowerCase();
+    eventList.innerHTML = "";
+    let months = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    let matchedMonthIndex = months.findIndex(m => m.startsWith(searchTerm));
+    let filtered = [];
+
+    if(searchTerm===""){ filtered = reminders; }
+    else if(matchedMonthIndex!=-1){
+        filtered = reminders.filter(r => new Date(r.date).getMonth() === matchedMonthIndex);
+    } else {
+        filtered = reminders.filter(r => r.title.toLowerCase().includes(searchTerm));
+    }
+
+    if(filtered.length===0){ eventList.innerHTML="<p>No events found.</p>"; return; }
+
+    filtered.forEach((r,index) => {
+        const realIndex = reminders.indexOf(r);
+        const div = document.createElement("div");
+        div.className = "event-item";
+        div.innerHTML = `
+            <div class="event-row">
+                <span class="event-icon">${r.icon}</span>
+                <div>
+                    <div class="event-title">${r.title}</div>
+                    <div class="event-meta">${r.date}</div>
+                </div>
+            </div>
+            <button class="remove-btn" onclick="removeReminder(${realIndex})">Delete</button>
+        `;
+        eventList.appendChild(div);
+    });
+}
+
+// Add reminder
+addBtn.addEventListener("click", ()=>{
+    const title = eventTitle.value.trim();
+    const date = eventDate.value;
+    if(!title) return alert("Enter a title.");
+    if(!date) return alert("Select a date.");
+    if(!selectedCategory) return alert("Pick a category.");
+    const icons = {
+        birthday:"🎂", school:"📚", exam:"✏️", meeting:"📅",
+        work:"💼", anniversary:"❤️", holiday:"🎉", travel:"✈️", reminder:"🔔"
+    };
+    reminders.push({title,date,category:selectedCategory,icon:icons[selectedCategory]});
+    addSound.play();
+    eventTitle.value = "";
+    eventDate.value = "";
+    selectedCategory = "";
+    document.querySelectorAll(".category-item").forEach(i=>i.classList.remove("active"));
+    save();
+    render();
+});
+
+// Remove reminder
+function removeReminder(i){
+    reminders.splice(i,1);
+    notifiedEvents.delete(i);
+    save();
+    render();
+}
+
+// Dark mode toggle
+const toggle = document.getElementById("themeToggle");
+toggle.addEventListener("click", ()=>{
+    document.body.classList.toggle("dark");
+    toggle.textContent = document.body.classList.contains("dark") ? "☀️ Light Mode" : "🌙 Dark Mode";
+});
+
+// Notification checker
+function checkNotifications(){
+    const today = new Date().toISOString().split("T")[0];
+    reminders.forEach((r,i)=>{
+        if(r.date === today && !notifiedEvents.has(i)){
+            notifySound.play();
+            notifiedEvents.add(i);
+        }
+    });
+}
+
+// Check notifications every 30 seconds
+setInterval(checkNotifications,30000);
+checkNotifications(); // also check immediately
+
+// Search input
+searchInput.addEventListener("input", render);
+
+// Initial render
+render();
+</script>
+</body>
+</html>
